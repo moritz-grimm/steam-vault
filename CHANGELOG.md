@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [1.0.4](https://github.com/moritz-grimm/steam-vault/releases/tag/v1.0.4) - 2026-12-10
+
 ### Fixed
 
 - App crashing on startup once the Microsoft sign-in had expired; SteamVault now asks for a new sign-in instead
