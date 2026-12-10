@@ -58,10 +58,19 @@ export class AuthService {
 
         if (accounts.length > 0) {
             this.logger.info("Account found in cache. Using silent login");
-            return await pca.acquireTokenSilent({
-                scopes: SCOPES,
-                account: accounts[0],
-            });
+            try {
+                return await pca.acquireTokenSilent({
+                    scopes: SCOPES,
+                    account: accounts[0],
+                });
+            } catch (error) {
+                if (error instanceof msal.InteractionRequiredAuthError || (error instanceof msal.ServerError && error.errorCode === "invalid_grant")) {
+                    this.logger.info("Silent login failed, falling back to device code flow");
+                    await pca.getTokenCache().removeAccount(accounts[0]);
+                } else {
+                    throw error;
+                }
+            }
         }
 
         const deviceCodeRequest: msal.DeviceCodeRequest = {
