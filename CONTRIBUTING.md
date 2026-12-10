@@ -34,9 +34,8 @@ Thanks for your interest in contributing to SteamVault. This guide will help you
 
 ### Branch Strategy
 
-- Create feature branches from `dev`
-- Open pull requests against `dev`
-- `dev` is periodically merged into `main` for releases
+- Create feature branches from `main`
+- Open pull requests against `main`
 - Keep commits focused and atomic
 
 ### Running Checks
@@ -83,7 +82,17 @@ Use the print functions from `src/utils/print.ts` instead of `console.log`:
 1. Make sure all checks pass (`npm run lint:strict && npm run typecheck && npm test`)
 2. Write a clear PR title and description explaining **what** changed and **why**
 3. Keep PRs focused - one feature or fix per PR
-4. Update the [CHANGELOG](CHANGELOG.md) under an `## Unreleased` section if your change is user-facing
+4. Update the [CHANGELOG](CHANGELOG.md) under the `## Unreleased` section if your change is user-facing
+
+## Releases
+
+`main` is protected, so the version is raised in a pull request and the tag is pushed after the merge:
+
+1. On a branch `release/vx.y.z`, rename `## Unreleased` in `CHANGELOG.md` to `## [x.y.z](https://github.com/moritz-grimm/steam-vault/releases/tag/vx.y.z) - YYYY-MM-DD` and add a new empty `## Unreleased` above it.
+2. Run `npm version <patch|minor|major> --no-git-tag-version`, which raises the version in `package.json` and `package-lock.json`. Commit everything as `chore(release): vx.y.z`, open a pull request and merge it.
+3. On the updated `main`, run `git tag vx.y.z` and `git push origin vx.y.z`.
+
+The tag push triggers `.github/workflows/release.yml`, which checks that the tag matches `package.json` and runs lint, typecheck and tests. Afterwards it publishes the package to npm, builds `steamvault.exe` and creates the GitHub release with the changelog section as release notes.
 
 ## Reporting Issues
 

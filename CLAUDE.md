@@ -75,3 +75,7 @@ Services throw errors, callers (UI layer, orchestrators) catch and log them. Con
 ### Import Paths
 
 Uses baseUrl `.` in tsconfig — imports use `src/` prefix (e.g., `import { foo } from "src/utils/logger"`).
+
+## Releases
+
+There is no `dev` branch. `main` is protected, so every change goes through a feature branch and a pull request. The version in `package.json` is only raised for a release, in a release pull request via `npm version --no-git-tag-version`. Pushing a `v*.*.*` tag triggers `.github/workflows/release.yml`, which publishes to npm, builds the executable and creates the GitHub release. The steps are in `CONTRIBUTING.md` under "Releases".

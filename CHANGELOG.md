@@ -9,13 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-## 1.0.3 - 2026-03-11
+## [1.0.3](https://github.com/moritz-grimm/steam-vault/releases/tag/v1.0.3) - 2026-03-11
 
 ### Fixed
 
 - Fixed SteamVault standalone executable freezing on EXIF operation
 
-## 1.0.2 - 2026-03-10
+## [1.0.2](https://github.com/moritz-grimm/steam-vault/releases/tag/v1.0.2) - 2026-03-10
 
 ### Added
 
@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Screenshots being re-uploaded on every run due to hash mismatch after EXIF modification
 - Log messages appearing in the compiled executable (SteamVault.exe) output
 
-## 1.0.1 - 2026-03-08
+## [1.0.1](https://github.com/moritz-grimm/steam-vault/releases/tag/v1.0.1) - 2026-03-08
 
 ### Changed
 
@@ -44,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Remove daily log rotation from README feature list
 
-## 1.0.0 - 2026-03-08
+## [1.0.0](https://github.com/moritz-grimm/steam-vault/releases/tag/v1.0.0) - 2026-03-08
 
 ### Added
 

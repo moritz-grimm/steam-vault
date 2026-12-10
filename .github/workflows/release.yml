@@ -1,34 +1,146 @@
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  publish-npm:
+  verify:
+    name: Verify
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
-          registry-url: https://registry.npmjs.org/
+          node-version: 26
+          cache: npm
+
+      - name: Check tag matches package.json version
+        run: |
+          version="$(jq -r .version package.json)"
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${version}"
+            exit 1
+          fi
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## [${version}]" '
+            /^## \[/ { if (found) exit; found = (index($0, heading) == 1); next }
+            found
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::CHANGELOG.md has no entry for ${version}"
+            exit 1
+          fi
+          cat release-notes.md
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes.md
+
       - run: npm ci
-      - run: npm publish
+      - run: npm run lint:strict
+      - run: npm run typecheck
+      - run: npm test
+
+  publish-npm:
+    name: Publish (npm)
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          registry-url: https://registry.npmjs.org/
+
+      # Lets a failed run be re-run once the version is already on npm.
+      - name: Check whether the version is already published
+        id: check
+        run: |
+          name="$(jq -r .name package.json)"
+          version="$(jq -r .version package.json)"
+          if npm view "${name}@${version}" version > /dev/null 2>&1; then
+            echo "::notice::${name}@${version} is already published, skipping"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.check.outputs.published != 'true'
+        run: npm ci
+
+      # prepublishOnly builds dist/ via tsup, so it must not be skipped.
+      - if: steps.check.outputs.published != 'true'
+        run: npm publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.npm_token }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   build-exe:
+    name: Build (windows)
+    needs: verify
+    # Built on Windows because --windows-icon does not work when cross-compiling.
     runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - uses: oven-sh/setup-bun@v2
+
+      # Dependencies come from package-lock.json; Bun is only the compiler.
+      - run: npm ci
+      - run: npm run build:bun
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: binary-windows
+          path: build/steamvault.exe
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: [publish-npm, build-exe]
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - run: bun install
-      - run: bun build ./src/steamvault.ts --compile --outfile ./build/steamvault --windows-icon=assets/steamvault.ico
-      - name: Upload release assets
-        uses: softprops/action-gh-release@v2
+      - uses: actions/download-artifact@v8
         with:
-          files: |
-            build/steamvault.exe
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            gh release edit "${GITHUB_REF_NAME}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --notes-file dist/release-notes.md
+            gh release upload "${GITHUB_REF_NAME}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --clobber \
+              dist/steamvault.exe
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "${GITHUB_REF_NAME}" \
+              --notes-file dist/release-notes.md \
+              dist/steamvault.exe
+          fi
